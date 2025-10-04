@@ -1,0 +1,36 @@
+# Application-Aware Backups with Protected Applications (Available Now)
+# Reference: https://cloud.google.com/kubernetes-engine/docs/add-on/backup-for-gke/how-to/protected-application
+
+apiVersion: gkebackup.gke.io/v1
+kind: ProtectedApplication
+metadata:
+  name: mysql-protected-app
+  namespace: default
+spec:
+  resourceSelection:
+    type: Selector
+    selector:
+      matchLabels:
+        app: mysql
+  components:
+    - name: mysql-component
+      resourceKind: StatefulSet
+      resourceNames: ["mysql"]
+      strategy:
+        type: BackupAllRestoreAll
+        backupAllRestoreAll:
+          backupTargetVolumes:
+            - mysql-data
+      hooks:
+        - type: pre
+          name: quiesce-database
+          container: mysql
+          command: ["/bin/sh", "-c", "mysql -e 'FLUSH TABLES WITH READ LOCK'"]
+          timeoutSeconds: 30
+          onError: Fail
+        - type: post
+          name: resume-database
+          container: mysql
+          command: ["/bin/sh", "-c", "mysql -e 'UNLOCK TABLES'"]
+          timeoutSeconds: 30
+          onError: Fail

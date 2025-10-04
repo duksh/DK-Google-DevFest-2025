@@ -1,0 +1,35 @@
+# Prometheus Alerts for GKE Backup Monitoring
+# monitoring/backup-alerts.yaml
+
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: gke-backup-alerts
+spec:
+  groups:
+  - name: backup
+    interval: 5m
+    rules:
+    - alert: BackupFailed
+      expr: |
+        increase(gke_backup_failures_total[1h]) > 0
+      for: 5m
+      annotations:
+        summary: "GKE Backup failed"
+        description: "Backup plan {{ $labels.backup_plan }} failed"
+    
+    - alert: BackupTooOld
+      expr: |
+        (time() - gke_backup_last_success_timestamp) > 28800
+      for: 10m
+      annotations:
+        summary: "No successful backup in 8 hours"
+        description: "Last successful backup was {{ $value | humanizeDuration }} ago"
+    
+    - alert: BackupStorageHigh
+      expr: |
+        gke_backup_storage_bytes > 1000000000000
+      for: 1h
+      annotations:
+        summary: "Backup storage exceeding threshold"
+        description: "Current storage: {{ $value | humanize }}B"

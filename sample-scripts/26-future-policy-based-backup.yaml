@@ -1,0 +1,45 @@
+# Label-Based Backup Selection (Available Now)
+# This demonstrates how to use label selectors to target specific workloads
+# Reference: https://cloud.google.com/kubernetes-engine/docs/add-on/backup-for-gke
+
+# Example: Backup only critical workloads with specific labels
+# First, label your critical workloads:
+# kubectl label deployment my-app criticality=high
+# kubectl label statefulset my-database criticality=high
+
+# Then create backup plans targeting those labels:
+# For high-criticality workloads (every 4 hours, 30-day retention)
+# gcloud backup-for-gke backup-plans create critical-workloads \
+#   --cluster=CLUSTER_ID \
+#   --location=REGION \
+#   --selected-applications="criticality=high" \
+#   --include-volume-data \
+#   --cron-schedule="0 */4 * * *" \
+#   --retention-days=30
+
+# For production namespace (every 6 hours, 14-day retention)
+# gcloud backup-for-gke backup-plans create prod-namespace \
+#   --cluster=CLUSTER_ID \
+#   --location=REGION \
+#   --selected-namespaces=production \
+#   --include-volume-data \
+#   --cron-schedule="0 */6 * * *" \
+#   --retention-days=14
+
+# NOTE: Policy-based automation (as shown below) is a conceptual example
+# and not currently available in GKE Backup for GKE.
+# Use the gcloud commands above for similar functionality.
+
+# Conceptual future API (NOT AVAILABLE):
+# apiVersion: gkebackup.io/v1
+# kind: BackupPolicy
+# metadata:
+#   name: auto-classify
+# spec:
+#   rules:
+#     - if:
+#         labels:
+#           criticality: high
+#       then:
+#         frequency: "*/4 * * * *"
+#         retention: 30d

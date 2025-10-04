@@ -1,0 +1,65 @@
+# GitHub Actions Workflow for Monthly Backup Restore Test
+# .github/workflows/backup-test.yml
+
+name: Monthly Backup Restore Test
+
+on:
+  schedule:
+    - cron: '0 2 1 * *'  # First day of month
+  workflow_dispatch:
+
+jobs:
+  backup-restore-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Setup gcloud
+        uses: google-github-actions/setup-gcloud@v1
+        
+      - name: Create test cluster
+        run: |
+          gcloud container clusters create backup-test-${{ github.run_id }} \
+            --region=us-central1 \
+            --enable-backup-restore \
+            --num-nodes=2
+      
+      - name: Get latest backup
+        id: backup
+        run: |
+          BACKUP_ID=$(gcloud backup-for-gke backups list \
+            --backup-plan=prod-backup-plan \
+            --location=us-central1 \
+            --format="value(name)" \
+            --sort-by="~createTime" \
+            --limit=1)
+          echo "backup_id=$BACKUP_ID" >> $GITHUB_OUTPUT
+      
+      - name: Restore backup
+        run: |
+          gcloud backup-for-gke restores create test-restore-${{ github.run_id }} \
+            --backup=${{ steps.backup.outputs.backup_id }} \
+            --cluster=backup-test-${{ github.run_id }} \
+            --location=us-central1
+      
+      - name: Validate restore
+        run: |
+          kubectl get all --all-namespaces
+          kubectl get pv
+          
+          # Run smoke tests
+          ./scripts/smoke-tests.sh
+      
+      - name: Cleanup
+        if: always()
+        run: |
+          gcloud container clusters delete backup-test-${{ github.run_id }} \
+            --region=us-central1 \
+            --quiet
+      
+      - name: Notify on failure
+        if: failure()
+        uses: slackapi/slack-github-action@v1
+        with:
+          payload: |
+            {
+              "text": "🚨 Backup restore test FAILED! Check workflow run."
+            }

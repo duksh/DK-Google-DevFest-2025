@@ -1,0 +1,21 @@
+# ArgoCD Application for GKE Backup Plans
+# argocd/backup-plan-app.yaml
+
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: gke-backup-plans
+  namespace: argocd
+spec:
+  project: infrastructure
+  source:
+    repoURL: https://github.com/your-org/k8s-infra
+    targetRevision: main
+    path: backup-plans
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: backup-system
+  syncPolicy:
+    automated:
+      prune: false
+      selfHeal: true
